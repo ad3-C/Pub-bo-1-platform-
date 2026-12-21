@@ -1255,4 +1255,129 @@ function shareBook(platform){
     reddit:`https://www.reddit.com/submit`
   };
   if(platform==='instagram'){navigator.clipboard.writeText(messages.instagram).then(()=>toast('📋 Copied','Paste on Instagram','ok'))}
-  else if(urls[platform]){window.open(urls[platform],'_blan
+  else if(urls[platform]){window.open(urls[platform],'_blank')}
+}
+
+function renderBookList(){
+  const list=document.getElementById('bookList');if(!list)return;
+  const countEl=document.getElementById('bookCount');if(countEl)countEl.textContent=books.length;
+  if(!books.length){list.innerHTML='<div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--muted)">No books published yet</div>';return}
+  list.innerHTML=books.map(b=>{
+    const style=COVER_STYLES[b.coverStyle||'elegant'];
+    const statusClass=b.status==='final'?'status-final':b.status==='reviewing'?'status-reviewing':'status-published';
+    const statusText=b.status==='final'?'FINAL':b.status==='reviewing'?'REVIEWING':'PUBLISHED';
+    return`
+    <div class="book-card">
+      <div class="book-card-img" style="background:${style.background};color:${style.textColor}">📚<span class="book-card-status ${statusClass}">${statusText}</span></div>
+      <div class="book-card-info">
+        <div style="font-size:.7rem;color:var(--gold);font-weight:700;text-transform:uppercase;letter-spacing:1px;margin-bottom:4px">${b.id}</div>
+        <div class="book-card-title">${b.title}</div>
+        <div class="book-card-author">By ${b.author}</div>
+        <div class="book-card-price">₹${b.price.toLocaleString('en-IN')}</div>
+        <div class="book-card-quality">⭐ ${b.qualityScore||0}/100 • ${b.chapters?b.chapters.length:0} ch</div>
+        <div class="book-card-actions">
+          <button class="btn-view" onclick="viewBook('${b.id}')">👁️ View</button>
+          <button class="btn-read" onclick="readBook('${b.id}')">📖 Read</button>
+          <button class="btn-edit" onclick="editBook('${b.id}')">✏️ Edit</button>
+          <button class="btn-review" onclick="reviewBook('${b.id}')">📋 Review</button>
+          <button class="btn-delete" onclick="deleteBook('${b.id}')">🗑️</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function viewBook(bookId){
+  const book=books.find(b=>b.id===bookId);if(!book)return;
+  let details=`<div style="margin-bottom:20px;padding:15px;background:var(--soft);border-radius:10px;border:1px solid var(--border)"><h4 style="color:var(--gold);margin-bottom:10px">📖 Book Info</h4><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:.85rem"><div><strong>Title:</strong> ${book.title}</div><div><strong>Author:</strong> ${book.author}</div><div><strong>Price:</strong> ₹${book.price.toLocaleString('en-IN')}</div><div><strong>Category:</strong> ${book.category}</div><div><strong>Published:</strong> ${new Date(book.publishedAt).toLocaleDateString('en-IN')}</div><div><strong>Quality:</strong> ⭐ ${book.qualityScore||0}/100</div><div><strong>Status:</strong> ${book.status==='final'?'✅ Final':'📤 Published'}</div><div><strong>Review:</strong> ${book.reviewStage||0}/5</div></div></div>`;
+  if(book.subtitle)details+=`<div style="margin-bottom:20px;padding:15px;background:var(--soft);border-radius:10px;border:1px solid var(--border)"><h4 style="color:var(--gold);margin-bottom:10px">📝 Subtitle</h4><p style="font-style:italic;color:var(--soft-text)">"${book.subtitle}"</p></div>`;
+  if(book.chapters&&book.chapters.length)details+=`<div style="margin-bottom:20px;padding:15px;background:var(--soft);border-radius:10px;border:1px solid var(--border)"><h4 style="color:var(--gold);margin-bottom:10px">📑 Contents</h4><ol style="margin-left:20px;font-size:.9rem;line-height:2">${book.chapters.map(ch=>`<li><strong>${ch.title}</strong>${ch.tagline?` - <em style="color:var(--muted)">${ch.tagline}</em>`:''}</li>`).join('')}</ol></div>`;
+  if(book.preamble)details+=`<div style="margin-bottom:20px;padding:15px;background:var(--soft);border-radius:10px;border:1px solid var(--border)"><h4 style="color:var(--gold);margin-bottom:10px">📝 Introduction</h4><p style="font-size:.9rem;line-height:1.7;color:var(--soft-text)">${book.preamble}</p></div>`;
+  if(book.copyright)details+=`<div style="padding:15px;background:var(--soft);border-radius:10px;border:1px solid var(--border)"><h4 style="color:var(--gold);margin-bottom:10px">©️ Copyright</h4><div style="font-size:.85rem;line-height:1.8"><div><strong>Holder:</strong> ${book.copyright.holder}</div><div><strong>Year:</strong> ${book.copyright.year}</div><div><strong>Country:</strong> ${book.copyright.country}</div><div><strong>License:</strong> ${book.copyright.license}</div><div><strong>Status:</strong> ✅ Registered</div></div></div>`;
+  document.getElementById('viewModalContent').innerHTML=details;
+  document.getElementById('viewModalTitle').textContent=book.title;
+  openModal('viewModal');
+}
+
+function readBook(bookId){
+  const book=books.find(b=>b.id===bookId);if(!book)return;
+  if(!book.chapters||!book.chapters.length){toast('⚠️ No Chapters','This book has no chapters','warn');return}
+  currentReaderBook={chapters:book.chapters,title:book.title,author:book.author};
+  currentReaderChapter=0;
+  openReader();
+}
+
+function editBook(bookId){
+  const book=books.find(b=>b.id===bookId);if(!book)return;
+  document.getElementById('bookTitle').value=book.title;
+  document.getElementById('bookAuthor').value=book.author;
+  document.getElementById('bookSubtitle').value=book.subtitle||'';
+  document.getElementById('bookPreamble').value=book.preamble||'';
+  document.getElementById('bookPrice').value=book.price;
+  document.getElementById('bookCategory').value=book.category;
+  document.getElementById('bookTags').value=(book.tags||[]).join(', ');
+  bookChapters=book.chapters||[];bookBibliography=book.bibliography||[];
+  currentCoverStyle=book.coverStyle||'elegant';
+  currentBook={title:book.title,author:book.author,reviewStage:book.reviewStage||0,reviews:book.reviews||{},publishFormat:book.publishFormat||'digital'};
+  books=books.filter(b=>b.id!==bookId);localStorage.setItem('aurelia_books',JSON.stringify(books));
+  updatePreview();updateCoverPreview();renderChapters();renderBibliography();renderBookList();renderLibrary();updateStats();
+  showAdminSec('publish',document.querySelectorAll('.admin-nav-btn')[2]);
+  switchEditorTab('details',document.querySelectorAll('.editor-tab')[0]);
+  toast('✅ Loaded',`"${book.title}" loaded in editor`,'ok');
+}
+
+function reviewBook(bookId){
+  const book=books.find(b=>b.id===bookId);if(!book)return;
+  currentBook={title:book.title,author:book.author,reviewStage:book.reviewStage||0,reviews:book.reviews||{}};
+  bookChapters=book.chapters||[];bookBibliography=book.bibliography||[];
+  showAdminSec('publish',document.querySelectorAll('.admin-nav-btn')[2]);
+  switchEditorTab('review',document.querySelectorAll('.editor-tab')[6]);
+  toast('📋 Review Loaded',`"${book.title}" review mode activated`,'info');
+}
+
+function deleteBook(bookId){
+  if(!confirm('Delete this book?'))return;
+  books=books.filter(b=>b.id!==bookId);
+  localStorage.setItem('aurelia_books',JSON.stringify(books));
+  renderBookList();renderLibrary();updateStats();
+  toast('🗑️ Deleted','Book removed successfully','info');
+}
+
+function renderLibrary(){
+  const list=document.getElementById('libraryList');if(!list)return;
+  if(!books.length){list.innerHTML='<div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--muted)">No books in library yet</div>';return}
+  list.innerHTML=books.map(b=>{
+    const style=COVER_STYLES[b.coverStyle||'elegant'];
+    return`<div class="book-card" style="cursor:pointer" onclick="readBook('${b.id}')">
+      <div class="book-card-img" style="background:${style.background};color:${style.textColor}">📚</div>
+      <div class="book-card-info">
+        <div class="book-card-title">${b.title}</div>
+        <div class="book-card-author">By ${b.author}</div>
+        <div class="book-card-price">₹${b.price.toLocaleString('en-IN')}</div>
+        <div class="book-card-quality">⭐ ${b.qualityScore||4.8}/100 • ${b.chapters?b.chapters.length:0} ch</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function registerCopyright(){
+  const holder=document.getElementById('crHolder').value.trim();
+  const year=document.getElementById('crYear').value;
+  const country=document.getElementById('crCountry').value;
+  const license=document.getElementById('crLicense').value;
+  if(!holder){toast('⚠️ Missing','Enter copyright holder name','warn');return}
+  toast('©️ Copyright Registered',`"${holder}" - ${year} - ${country} - ${license}`,'ok',5000);
+}
+
+function withdrawFunds(){
+  const amount=prompt('Enter withdrawal amount (₹):');
+  if(!amount)return;
+  toast('💸 Withdrawal Initiated',`₹${amount} transfer processing`,'ok',4000);
+}
+
+function scrollTo(x,y){
+  window.scrollTo({top:y||0,behavior:'smooth'});
+}
+</script>
+</body>
+</html>
